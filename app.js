@@ -218,9 +218,18 @@ $('connect').onclick = async () => {
       allowedBluetoothServiceClassIds: [SPP_UUID],
     });
     await start(port);
-  } catch (e) { if (e.name !== 'NotFoundError') showError(e.message); }
+  } catch (e) { log('picker: ' + e.name + ' ' + e.message); if (e.name !== 'NotFoundError') showError(e.message); }
 };
 $('refresh').onclick = () => refresh();
+// Fallback picker: no service filter, in case the Link advertises SPP differently
+$('showAll').onclick = async (ev) => {
+  ev.preventDefault();
+  try {
+    const port = await navigator.serial.requestPort({ allowedBluetoothServiceClassIds: [SPP_UUID] });
+    log('picked: ' + JSON.stringify(port.getInfo()));
+    await start(port);
+  } catch (e) { log('picker: ' + e.name + ' ' + e.message); if (e.name !== 'NotFoundError') showError(e.message); }
+};
 
 // ---------- boot ----------
 if (!('serial' in navigator)) {
