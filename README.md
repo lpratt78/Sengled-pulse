@@ -4,7 +4,7 @@ Control Sengled Pulse BR30 light + JBL speaker bulbs (C01-BR30, master + satelli
 abandoned Sengled app or cloud. The protocol was reverse-engineered from the official Android app;
 commands are verified byte-for-byte against its original code.
 
-- **Web app (PWA):** https://lpratt78.github.io/sengled-pulse/ — Chrome on Android, Chrome/Edge on Windows
+- **Web app (PWA):** https://lpratt78.github.io/Sengled-pulse/ — Chrome on Android, Chrome/Edge on Windows
 - **Home Assistant integration:** `custom_components/sengled_pulse` (HACS custom repository or manual copy)
 
 ## Web app
@@ -16,7 +16,7 @@ Uses Web Serial over Bluetooth RFCOMM (SPP). Not available on iPhone, Safari or 
 If something doesn't respond: **Bluetooth log → Copy log**.
 
 ## Home Assistant
-**HACS:** HACS → ⋮ → Custom repositories → `https://github.com/lpratt78/sengled-pulse`, type *Integration* → install → restart.
+**HACS:** HACS → ⋮ → Custom repositories → `https://github.com/lpratt78/Sengled-pulse`, type *Integration* → install → restart.
 **Manual:** copy `custom_components/sengled_pulse` into `config/custom_components/` and restart.
 
 Pair the master bulb with the HA host (HA OS: *Advanced SSH & Web Terminal*, protection mode off):
