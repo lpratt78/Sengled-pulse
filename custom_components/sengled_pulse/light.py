@@ -12,10 +12,16 @@ from .entity import PulseEntity
 
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddEntitiesCallback) -> None:
     coord = entry.runtime_data
+    bulbs = coord.data.bulbs
+    has_link = bool(coord.data.links)
     ents: list[LightEntity] = []
-    if len(coord.data.nodes) > 1:
-        ents.append(PulseLight(coord, None))  # broadcast group
-    ents += [PulseLight(coord, n) for n in coord.data.nodes]
+    if len(bulbs) > 1:
+        ents.append(PulseLight(coord, None, "All lights"))  # broadcast group
+    for i, n in enumerate(bulbs, 1):
+        if n == 0 and not has_link:
+            ents.append(PulseLight(coord, n, "Light"))
+        else:
+            ents.append(PulseLight(coord, n, None, f"Pulse Bulb {i}"))
     async_add_entities(ents)
 
 
@@ -31,14 +37,21 @@ class PulseLight(PulseEntity, LightEntity):
     _attr_color_mode = ColorMode.BRIGHTNESS
     _attr_supported_color_modes = {ColorMode.BRIGHTNESS}
 
-    def __init__(self, coord, node: int | None) -> None:
-        super().__init__(coord, "light_all" if node is None else f"light_{node:08x}", node)
-        self._attr_name = "All lights" if node is None else ("Light" if node == 0 else "Light")
+    def __init__(self, coord, node: int | None, name: str | None, device_name: str | None = None) -> None:
+        super().__init__(coord, "light_all" if node is None else f"light_{node:08x}", node,
+                         link=bool(coord.data.links), device_name=device_name)
+        self._attr_name = name
         self._dest = P.BROADCAST if node is None else node
 
     def _state(self) -> P.LampState | None:
-        lamps = self.coordinator.data.lamps
-        return lamps.get(0 if self.node is None else self.node)
+        data = self.coordinator.data
+        if self.node is not None:
+            return data.lamps.get(self.node)
+        states = [data.lamps[n] for n in data.bulbs if n in data.lamps]
+        if not states:
+            return None
+        first = states[0]
+        return P.LampState(first.node, any(s.on for s in states), first.brightness1, first.brightness2)
 
     @property
     def available(self) -> bool:
@@ -54,9 +67,7 @@ class PulseLight(PulseEntity, LightEntity):
         s = self._state()
         if s is None:
             return None
-        raw = s.brightness1 if self.node is None else s.brightness2
-        if raw > 100:
-            raw = s.brightness1 if s.brightness1 <= 100 else s.brightness2
+        raw = s.brightness2 if s.brightness2 <= 100 else s.brightness1
         return _pct_to_ha(raw) if raw <= 100 else None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
@@ -76,7 +87,7 @@ class PulseLight(PulseEntity, LightEntity):
 
     def _optimistic(self, on: bool, pct: int | None) -> None:
         lamps = self.coordinator.data.lamps
-        targets = list(lamps) if self.node is None else [self.node]
+        targets = self.coordinator.data.bulbs if self.node is None else [self.node]
         for n in targets:
             s = lamps.get(n)
             if s is None:

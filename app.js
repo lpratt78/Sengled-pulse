@@ -121,12 +121,14 @@ function lightCard(key, label, sub, dest) {
     catch (e) { showError(e.message); }
   };
   const sendBri = throttled(async (v) => {
-    if (!power.checked) { power.checked = true; await pulse.send(cmd.power(true, dest)); }
+    const anyOff = dest === BROADCAST && [...cards].some(([k, c]) => k !== 'all' && !c.isOn());
+    if (!power.checked || anyOff) { power.checked = true; await pulse.send(cmd.power(true, dest)); }
     await pulse.send(cmd.brightness(v, dest));
     if (dest === BROADCAST) syncAll({ on: true, b: v });
     paint();
   });
   bri.oninput = () => { paint(); sendBri(+bri.value); };
+  el.isOn = () => power.checked;
   el.set = ({ on, b }) => { if (on != null) power.checked = on; if (b != null && b >= 1 && b <= 100) bri.value = b; paint(); };
   el.dataset.key = key;
   paint();
@@ -136,12 +138,14 @@ function lightCard(key, label, sub, dest) {
 const cards = new Map();
 function syncAll(state) { for (const [k, c] of cards) if (k !== 'all') c.set(state); }
 
-function buildLights() {
+function buildLights(bulbs, hasLink) {
   const box = $('lights'); box.innerHTML = ''; cards.clear();
-  if (nodes.length > 1) { const c = lightCard('all', 'All lights', `${nodes.length} bulbs`, BROADCAST); cards.set('all', c); box.append(c); }
-  nodes.forEach((n, i) => {
-    const label = n === 0 ? (nodes.length > 1 ? 'Master bulb' : 'Light') : `Bulb ${i + 1}`;
-    const c = lightCard(n, label, n === 0 ? 'Paired to this phone' : 'Satellite ' + n.toString(16).padStart(8, '0'), n);
+  if (bulbs.length > 1) { const c = lightCard('all', 'All lights', `${bulbs.length} bulbs`, BROADCAST); cards.set('all', c); box.append(c); }
+  bulbs.forEach((n, i) => {
+    const master = n === 0 && !hasLink;
+    const label = master ? (bulbs.length > 1 ? 'Master bulb' : 'Light') : `Bulb ${i + 1}`;
+    const sub = master ? 'Paired to this phone' : (hasLink ? 'Via Pulse Link' : 'Satellite') + ' · ' + n.toString(16).padStart(8, '0');
+    const c = lightCard(n, label, sub, n);
     cards.set(n, c); box.append(c);
   });
   box.classList.remove('hidden');
@@ -151,20 +155,27 @@ const sendVol = throttled((v) => pulse.send(cmd.volume(v)));
 $('vol').oninput = () => { $('volVal').textContent = $('vol').value; sendVol(+$('vol').value); };
 $('mute').onchange = () => pulse.send(cmd.mute($('mute').checked)).catch((e) => showError(e.message));
 
+// The Pulse Link adapter answers lamp queries with brightness 255/255 (no light of its own)
+const isLink = (s) => s && s.b1 === 255 && s.b2 === 255;
+const pct = (s) => (s.b2 <= 100 ? s.b2 : s.b1 <= 100 ? s.b1 : null);
+
 async function refresh() {
   showError('');
   try {
     const r = await pulse.nodes(); nodes = r.nodes.length ? r.nodes : [0];
   } catch { nodes = [0]; log('node list: no reply, assuming one bulb'); }
-  buildLights();
+  const states = new Map();
   for (const n of nodes) {
-    try {
-      const s = await pulse.lamp(n);
-      const b = n === 0 && nodes.length === 1 ? (s.b1 <= 100 ? s.b1 : s.b2) : (s.b2 <= 100 ? s.b2 : s.b1);
-      cards.get(n)?.set({ on: s.on, b });
-      if (n === 0) cards.get('all')?.set({ on: s.on, b: s.b1 <= 100 ? s.b1 : b });
-    } catch (e) { log(`lamp ${n}: ${e.message}`); }
+    try { states.set(n, await pulse.lamp(n)); } catch (e) { log(`lamp ${n.toString(16)}: ${e.message}`); }
   }
+  const links = nodes.filter((n) => isLink(states.get(n)));
+  const bulbs = nodes.filter((n) => !links.includes(n));
+  if (links.length) log(`Pulse Link detected (${links.map((n) => n.toString(16)).join(',')}), ${bulbs.length} bulb(s)`);
+  $('hubSub').textContent = links.length ? `Pulse Link · ${bulbs.length} bulbs` : `${bulbs.length} bulb${bulbs.length === 1 ? '' : 's'}`;
+  buildLights(bulbs, links.length > 0);
+  for (const n of bulbs) { const s = states.get(n); if (s) cards.get(n)?.set({ on: s.on, b: pct(s) }); }
+  const first = bulbs.map((n) => states.get(n)).find(Boolean);
+  if (first) cards.get('all')?.set({ on: bulbs.some((n) => states.get(n)?.on), b: pct(first) });
   try {
     const s = await pulse.speaker();
     $('vol').value = s.volume; $('volVal').textContent = s.volume; $('mute').checked = s.mute;

@@ -67,16 +67,16 @@
 
   <div id="intro" class="card">
     <div class="title">Before you connect</div>
-    <div class="notice">1. Pair the <b>master bulb</b> (shows as <b>C01-BR30</b>) in your phone's Bluetooth settings.<br>
+    <div class="notice">1. Pair the <b>Pulse Link</b> adapter (or the master bulb, <b>C01-BR30</b>, if you have no Link) in your phone's Bluetooth settings.<br>
     2. Close Home Assistant's connection or wait for it to go idle. The bulb allows one controller at a time.<br>
-    3. Tap <b>Connect</b> and pick the bulb.</div>
+    3. Tap <b>Connect</b> and pick it from the list.</div>
   </div>
 
   <section id="lights" class="hidden" style="display:grid; gap:14px"></section>
 
   <div id="speaker" class="card hidden">
     <div class="row">
-      <div><div class="title">Speaker</div><div class="sub" id="spkSub">JBL audio</div></div>
+      <div><div class="title">Speakers</div><div class="sub" id="hubSub">All bulbs</div></div>
       <div class="left"><span class="sub">Mute</span><label class="toggle" title="Mute"><input type="checkbox" id="mute"><span></span></label></div>
     </div>
     <div class="slider"><input type="range" id="vol" min="0" max="100" value="40"><div class="val" id="volVal">40</div></div>

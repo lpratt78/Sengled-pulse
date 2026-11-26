@@ -1,14 +1,15 @@
 # Sengled Pulse — local control
 
-Control Sengled Pulse BR30 light + JBL speaker bulbs (C01-BR30, master + satellite sets) without the
-abandoned Sengled app or cloud. The protocol was reverse-engineered from the official Android app;
+Control Sengled Pulse BR30 light + JBL speaker bulbs (C01-BR30) without the
+abandoned Sengled app or cloud. Works with **Pulse Link** sets (plug-in adapter + bulbs) and
+master + satellite bulb sets. The Link is detected automatically and hidden; you get one light per bulb plus *All lights*. The protocol was reverse-engineered from the official Android app;
 commands are verified byte-for-byte against its original code.
 
 - **Web app (PWA):** https://lpratt78.github.io/Sengled-pulse/ — Chrome on Android, Chrome/Edge on Windows
 - **Home Assistant integration:** `custom_components/sengled_pulse` (HACS custom repository or manual copy)
 
 ## Web app
-1. Pair the master bulb (**C01-BR30**) in Android Bluetooth settings.
+1. Pair the **Pulse Link** (or the master bulb **C01-BR30** if you have no Link) in Android Bluetooth settings.
 2. Open the link above in Chrome → menu → **Install app**.
 3. **Connect** → pick the bulb. It reconnects automatically after the first time.
 
@@ -19,11 +20,11 @@ If something doesn't respond: **Bluetooth log → Copy log**.
 **HACS:** HACS → ⋮ → Custom repositories → `https://github.com/lpratt78/Sengled-pulse`, type *Integration* → install → restart.
 **Manual:** copy `custom_components/sengled_pulse` into `config/custom_components/` and restart.
 
-Pair the master bulb with the HA host (HA OS: *Advanced SSH & Web Terminal*, protection mode off):
+Pair the **Pulse Link** (or master bulb) with the HA host (HA OS: *Advanced SSH & Web Terminal*, protection mode off):
 ```
 bluetoothctl
   power on
-  scan on        # wait for C01-BR30, note the MAC
+  scan on        # wait for "Pulse Link" (or C01-BR30), note the MAC
   scan off
   pair  XX:XX:XX:XX:XX:XX
   trust XX:XX:XX:XX:XX:XX
@@ -31,7 +32,7 @@ bluetoothctl
 Then **Settings → Devices & services → Add integration → Sengled Pulse → Bluetooth**, enter the MAC.
 RFCOMM channel is usually 1 (`sdptool browse <MAC>` → "Serial Port").
 
-Entities: a light per bulb, an *All lights* group, *Speaker volume* (number) and *Speaker mute* (switch).
+Entities: a light per bulb (`light.pulse_bulb_1`…), an *All lights* group, *Speaker volume* (number) and *Speaker mute* (switch).
 
 ### TCP bridge (if HA can't open Bluetooth Classic sockets)
 On a Linux box / Raspberry Pi near the bulbs:

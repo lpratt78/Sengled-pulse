@@ -20,6 +20,12 @@ class PulseData:
     nodes: list[int] = field(default_factory=lambda: [0])
     lamps: dict[int, P.LampState] = field(default_factory=dict)
     speaker: P.SpeakerState | None = None
+    links: set[int] = field(default_factory=set)
+
+    @property
+    def bulbs(self) -> list[int]:
+        """Light-bearing nodes (excludes the Pulse Link adapter)."""
+        return [n for n in self.nodes if n not in self.links]
 
 
 class PulseCoordinator(DataUpdateCoordinator[PulseData]):
@@ -44,6 +50,10 @@ class PulseCoordinator(DataUpdateCoordinator[PulseData]):
                     data.lamps[node] = await self.client.lamp_state(node)
                 except PulseError as err:
                     _LOGGER.debug("Lamp %s query failed: %s", node, err)
+            # The Pulse Link adapter reports brightness 255/255 (it has no light)
+            data.links = {n for n, s in data.lamps.items() if s.brightness1 == 255 and s.brightness2 == 255}
+            if self.data is not None:
+                data.links |= self.data.links
             try:
                 data.speaker = await self.client.speaker_state(0)
             except PulseError as err:
