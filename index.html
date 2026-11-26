@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161a">
+<title>Pulse</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --bg:#f4f2ee; --card:#fff; --ink:#1c1d20; --mute:#6c6e74; --line:#e4e1db; --warm:#e8a33d; --warm2:#f6d9a6; --bad:#c2412d; --ok:#2f7d4f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14161a; --card:#1d2026; --ink:#ecebe8; --mute:#9a9ca3; --line:#2c3038; --warm:#f0b24f; --warm2:#5a4520; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+  main { max-width: 560px; margin: 0 auto; display:grid; gap:14px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  h1 { font-size:22px; margin:0; letter-spacing:-.01em; }
+  .status { font-size:13px; color:var(--mute); display:flex; align-items:center; gap:6px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--mute); }
+  .dot.ok { background:var(--ok); } .dot.bad { background:var(--bad); }
+  button { font:inherit; border:0; border-radius:12px; padding:12px 16px; background:var(--ink); color:var(--bg); cursor:pointer; }
+  button.ghost { background:transparent; color:var(--ink); border:1px solid var(--line); }
+  button:disabled { opacity:.45; cursor:default; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; display:grid; gap:14px; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .title { font-weight:600; } .sub { font-size:13px; color:var(--mute); }
+  .glow { width:40px; height:40px; border-radius:50%; flex:none; background: radial-gradient(circle at 50% 40%, var(--warm) 0%, var(--warm2) 55%, transparent 72%); opacity:.25; transition: opacity .25s; }
+  .glow.on { opacity: var(--level, 1); }
+  .left { display:flex; align-items:center; gap:12px; min-width:0; }
+  input[type=range] { width:100%; accent-color: var(--warm); height: 28px; }
+  .slider { display:grid; grid-template-columns: 1fr 44px; align-items:center; gap:10px; }
+  .val { text-align:right; font-variant-numeric: tabular-nums; color:var(--mute); font-size:14px; }
+  .toggle { position:relative; width:52px; height:30px; flex:none; }
+  .toggle input { opacity:0; width:0; height:0; }
+  .toggle span { position:absolute; inset:0; border-radius:30px; background:var(--line); transition:.2s; cursor:pointer; }
+  .toggle span::before { content:""; position:absolute; left:3px; top:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:.2s; box-shadow:0 1px 3px rgba(0,0,0,.25); }
+  .toggle input:checked + span { background: var(--warm); }
+  .toggle input:checked + span::before { transform: translateX(22px); }
+  .notice { font-size:14px; color:var(--mute); }
+  .notice b { color: var(--ink); }
+  .err { color: var(--bad); font-size:14px; }
+  details summary { cursor:pointer; color:var(--mute); font-size:14px; }
+  #log { font: 12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; white-space:pre-wrap; word-break:break-all; max-height:260px; overflow:auto; margin:10px 0 0; color:var(--mute); }
+  .hidden { display:none !important; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Pulse</h1>
+      <div class="status"><span id="dot" class="dot"></span><span id="status">Not connected</span></div>
+    </div>
+    <div class="actions">
+      <button id="refresh" class="ghost hidden">Refresh</button>
+      <button id="connect">Connect</button>
+    </div>
+  </header>
+
+  <div id="unsupported" class="card hidden">
+    <div class="title">This browser can't reach the bulbs</div>
+    <div class="notice">The bulbs use Bluetooth Classic serial. That needs <b>Chrome on Android</b> (or Chrome/Edge on Windows) opened over HTTPS.</div>
+  </div>
+
+  <div id="intro" class="card">
+    <div class="title">Before you connect</div>
+    <div class="notice">1. Pair the <b>master bulb</b> (shows as <b>C01-BR30</b>) in your phone's Bluetooth settings.<br>
+    2. Close Home Assistant's connection or wait for it to go idle. The bulb allows one controller at a time.<br>
+    3. Tap <b>Connect</b> and pick the bulb.</div>
+  </div>
+
+  <section id="lights" class="hidden" style="display:grid; gap:14px"></section>
+
+  <div id="speaker" class="card hidden">
+    <div class="row">
+      <div><div class="title">Speaker</div><div class="sub" id="spkSub">JBL audio</div></div>
+      <div class="left"><span class="sub">Mute</span><label class="toggle" title="Mute"><input type="checkbox" id="mute"><span></span></label></div>
+    </div>
+    <div class="slider"><input type="range" id="vol" min="0" max="100" value="40"><div class="val" id="volVal">40</div></div>
+  </div>
+
+  <div id="error" class="err hidden"></div>
+
+  <div class="card">
+    <details id="logBox">
+      <summary>Bluetooth log</summary>
+      <div class="actions" style="margin-top:10px">
+        <button class="ghost" id="copyLog">Copy log</button>
+        <button class="ghost" id="clearLog">Clear</button>
+      </div>
+      <pre id="log"></pre>
+    </details>
+  </div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

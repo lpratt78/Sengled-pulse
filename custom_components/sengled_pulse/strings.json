@@ -1,0 +1,44 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sengled Pulse",
+        "description": "How does Home Assistant reach the master bulb?",
+        "menu_options": {
+          "bluetooth": "Bluetooth on this Home Assistant host",
+          "tcp": "TCP serial bridge (ESP32 / ser2net / another machine)"
+        }
+      },
+      "bluetooth": {
+        "title": "Bluetooth (RFCOMM)",
+        "description": "Pair and trust the master bulb on the HA host first (bluetoothctl). Channel is usually 1; `sdptool browse <MAC>` shows the Serial Port channel.\n{error}",
+        "data": {"mac": "Bulb MAC address", "channel": "RFCOMM channel", "skip_test": "Save without testing the connection"}
+      },
+      "tcp": {
+        "title": "TCP serial bridge",
+        "description": "A raw TCP socket that is connected to the bulb's Bluetooth serial port.\n{error}",
+        "data": {"host": "Host", "port": "Port", "skip_test": "Save without testing the connection"}
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not talk to the bulb. Is it powered, paired, and not connected to another controller (phone app / PWA)?",
+      "no_bt_sockets": "This Home Assistant install's Python has no Bluetooth Classic socket support. Use the TCP bridge option.",
+      "bad_mac": "Enter a MAC like 00:11:22:AA:BB:CC"
+    },
+    "abort": {"already_configured": "This bulb is already set up."}
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Sengled Pulse options",
+        "data": {
+          "poll_interval": "Poll interval (seconds)",
+          "idle_disconnect": "Disconnect after idle (seconds, 0 = stay connected)"
+        },
+        "data_description": {
+          "idle_disconnect": "The bulb accepts one controller at a time. Disconnecting when idle lets the phone PWA connect between polls."
+        }
+      }
+    }
+  }
+}
