@@ -39,6 +39,7 @@ class PulseCoordinator(DataUpdateCoordinator[PulseData]):
 
     async def _async_update_data(self) -> PulseData:
         data = PulseData()
+        errors: list[str] = []
         try:
             if self._nodes is None:
                 try:
@@ -52,6 +53,7 @@ class PulseCoordinator(DataUpdateCoordinator[PulseData]):
                     data.lamps[node] = await self.client.lamp_state(node)
                 except PulseError as err:
                     _LOGGER.debug("Lamp %s query failed: %s", node, err)
+                    errors.append(str(err))
             # Pulse Link hub = node 0 with satellites behind it; it has no light of its own.
             if self.link_mode == "on":
                 is_link = True
@@ -67,8 +69,12 @@ class PulseCoordinator(DataUpdateCoordinator[PulseData]):
                 data.speaker = await self.client.speaker_state(0)
             except PulseError as err:
                 _LOGGER.debug("Speaker query failed: %s", err)
+                errors.append(str(err))
         except PulseError as err:
             raise UpdateFailed(str(err)) from err
         if not data.lamps and data.speaker is None:
-            raise UpdateFailed(f"Bulb at {self.client.target} did not answer")
+            reason = next((e for e in errors if "connect" in e.lower() or "socket" in e.lower()), None)
+            if reason:
+                raise UpdateFailed(f"Can't connect to {self.client.target}: {reason}")
+            raise UpdateFailed(f"Connected to {self.client.target} but it did not answer ({errors[-1] if errors else 'no reply'})")
         return data

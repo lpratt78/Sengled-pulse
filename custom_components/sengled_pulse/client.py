@@ -49,9 +49,13 @@ class PulseClient:
             loop = asyncio.get_running_loop()
             try:
                 await asyncio.wait_for(loop.sock_connect(sock, (self._mac, self._channel)), 10)
+            except asyncio.TimeoutError as err:
+                sock.close()
+                raise PulseError(f"RFCOMM connect to {self._mac} ch {self._channel} timed out "
+                                 "(out of range, not paired with this host, or busy with another device)") from err
             except Exception as err:
                 sock.close()
-                raise PulseError(f"RFCOMM connect to {self._mac} ch {self._channel} failed: {err}") from err
+                raise PulseError(f"RFCOMM connect to {self._mac} ch {self._channel} failed: {err!r}") from err
             self._reader, self._writer = await asyncio.open_connection(sock=sock)
         else:
             try:
@@ -139,7 +143,7 @@ class PulseClient:
                     finally:
                         self._waiters[:] = [w for w in self._waiters if w[2] is not fut]
                 except asyncio.TimeoutError as err:
-                    raise PulseError("No reply from bulb") from err
+                    raise PulseError("connected, but no reply to query") from err
                 except (OSError, PulseError, AttributeError) as err:
                     await self.close()
                     if attempt == 2:
