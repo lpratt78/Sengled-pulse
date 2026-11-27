@@ -29,11 +29,13 @@ class PulseData:
 
 
 class PulseCoordinator(DataUpdateCoordinator[PulseData]):
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: PulseClient, poll: int) -> None:
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: PulseClient, poll: int,
+                 link_mode: str = "auto") -> None:
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN,
                          update_interval=timedelta(seconds=poll))
         self.client = client
         self._nodes: list[int] | None = None
+        self.link_mode = link_mode
 
     async def _async_update_data(self) -> PulseData:
         data = PulseData()
@@ -50,10 +52,17 @@ class PulseCoordinator(DataUpdateCoordinator[PulseData]):
                     data.lamps[node] = await self.client.lamp_state(node)
                 except PulseError as err:
                     _LOGGER.debug("Lamp %s query failed: %s", node, err)
-            # The Pulse Link adapter reports brightness 255/255 (it has no light)
-            data.links = {n for n, s in data.lamps.items() if s.brightness1 == 255 and s.brightness2 == 255}
-            if self.data is not None:
-                data.links |= self.data.links
+            # Pulse Link hub = node 0 with satellites behind it; it has no light of its own.
+            if self.link_mode == "on":
+                is_link = True
+            elif self.link_mode == "off":
+                is_link = False
+            else:
+                s0 = data.lamps.get(0)
+                is_link = s0 is None or s0.brightness1 > 100 or s0.brightness2 > 100
+                if self.data is not None and 0 in self.data.links:
+                    is_link = True
+            data.links = {0} if (is_link and len(data.nodes) > 1 and 0 in data.nodes) else set()
             try:
                 data.speaker = await self.client.speaker_state(0)
             except PulseError as err:

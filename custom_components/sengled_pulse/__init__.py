@@ -5,7 +5,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 from .client import PulseClient
-from .const import (CONF_CHANNEL, CONF_HOST, CONF_IDLE, CONF_MAC, CONF_POLL, CONF_PORT,
+from .const import (CONF_CHANNEL, CONF_LINK, CONF_HOST, CONF_IDLE, CONF_MAC, CONF_POLL, CONF_PORT,
                     CONF_TRANSPORT, DEFAULT_CHANNEL, DEFAULT_IDLE, DEFAULT_POLL, TRANSPORT_BT)
 from .coordinator import PulseCoordinator
 
@@ -25,7 +25,8 @@ def make_client(data: dict, options: dict | None = None) -> PulseClient:
 
 async def async_setup_entry(hass: HomeAssistant, entry: PulseConfigEntry) -> bool:
     client = make_client(entry.data, entry.options)
-    coordinator = PulseCoordinator(hass, entry, client, entry.options.get(CONF_POLL, DEFAULT_POLL))
+    coordinator = PulseCoordinator(hass, entry, client, entry.options.get(CONF_POLL, DEFAULT_POLL),
+                                   entry.options.get(CONF_LINK, "auto"))
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

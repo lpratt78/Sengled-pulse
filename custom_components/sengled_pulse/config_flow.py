@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import callback
 
 from .client import PulseError
-from .const import (CONF_CHANNEL, CONF_HOST, CONF_IDLE, CONF_MAC, CONF_POLL, CONF_PORT, CONF_TRANSPORT,
+from .const import (CONF_CHANNEL, CONF_LINK, CONF_HOST, CONF_IDLE, CONF_MAC, CONF_POLL, CONF_PORT, CONF_TRANSPORT,
                     DEFAULT_CHANNEL, DEFAULT_IDLE, DEFAULT_POLL, DEFAULT_PORT, DOMAIN, TRANSPORT_BT,
                     TRANSPORT_TCP)
 
@@ -93,4 +93,5 @@ class PulseOptionsFlow(OptionsFlow):
         return self.async_show_form(step_id="init", data_schema=vol.Schema({
             vol.Required(CONF_POLL, default=o.get(CONF_POLL, DEFAULT_POLL)): vol.All(int, vol.Range(10, 3600)),
             vol.Required(CONF_IDLE, default=o.get(CONF_IDLE, DEFAULT_IDLE)): vol.All(int, vol.Range(0, 3600)),
+            vol.Required(CONF_LINK, default=o.get(CONF_LINK, "auto")): vol.In(["auto", "on", "off"]),
         }))

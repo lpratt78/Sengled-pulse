@@ -15,3 +15,4 @@ DEFAULT_CHANNEL = 1
 DEFAULT_PORT = 8888
 DEFAULT_POLL = 60
 DEFAULT_IDLE = 20  # seconds; 0 = keep connection open
+CONF_LINK = "pulse_link"  # auto / on / off

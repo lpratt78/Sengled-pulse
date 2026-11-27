@@ -143,7 +143,7 @@ function buildLights(bulbs, hasLink) {
   if (bulbs.length > 1) { const c = lightCard('all', 'All lights', `${bulbs.length} bulbs`, BROADCAST); cards.set('all', c); box.append(c); }
   bulbs.forEach((n, i) => {
     const master = n === 0 && !hasLink;
-    const label = master ? (bulbs.length > 1 ? 'Master bulb' : 'Light') : `Bulb ${i + 1}`;
+    const label = master ? (bulbs.length > 1 ? 'Master bulb' : 'Light') : `${i + 1}`;
     const sub = master ? 'Paired to this phone' : (hasLink ? 'Via Pulse Link' : 'Satellite') + ' · ' + n.toString(16).padStart(8, '0');
     const c = lightCard(n, label, sub, n);
     cards.set(n, c); box.append(c);
@@ -155,9 +155,19 @@ const sendVol = throttled((v) => pulse.send(cmd.volume(v)));
 $('vol').oninput = () => { $('volVal').textContent = $('vol').value; sendVol(+$('vol').value); };
 $('mute').onchange = () => pulse.send(cmd.mute($('mute').checked)).catch((e) => showError(e.message));
 
-// The Pulse Link adapter answers lamp queries with brightness 255/255 (no light of its own)
-const isLink = (s) => s && s.b1 === 255 && s.b2 === 255;
+// Pulse Link detection. The Link is node 0 with satellites behind it; it has no light of its own.
+// Auto: node 0 counts as the Link if it doesn't give a normal lamp state (no reply, or 255 "empty" values).
+// The user can force it either way with the "Pulse Link hub" switch (remembered on this device).
+const isLink = (s) => !s || s.b1 > 100 || s.b2 > 100;
 const pct = (s) => (s.b2 <= 100 ? s.b2 : s.b1 <= 100 ? s.b1 : null);
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+let lastStates = new Map();
+
+function linkMode(auto) {
+  const saved = store.get('pulse.link');
+  return saved === 'on' ? true : saved === 'off' ? false : auto;
+}
 
 async function refresh() {
   showError('');
@@ -168,19 +178,30 @@ async function refresh() {
   for (const n of nodes) {
     try { states.set(n, await pulse.lamp(n)); } catch (e) { log(`lamp ${n.toString(16)}: ${e.message}`); }
   }
-  const links = nodes.filter((n) => isLink(states.get(n)));
-  const bulbs = nodes.filter((n) => !links.includes(n));
-  if (links.length) log(`Pulse Link detected (${links.map((n) => n.toString(16)).join(',')}), ${bulbs.length} bulb(s)`);
-  $('hubSub').textContent = links.length ? `Pulse Link · ${bulbs.length} bulbs` : `${bulbs.length} bulb${bulbs.length === 1 ? '' : 's'}`;
-  buildLights(bulbs, links.length > 0);
-  for (const n of bulbs) { const s = states.get(n); if (s) cards.get(n)?.set({ on: s.on, b: pct(s) }); }
-  const first = bulbs.map((n) => states.get(n)).find(Boolean);
-  if (first) cards.get('all')?.set({ on: bulbs.some((n) => states.get(n)?.on), b: pct(first) });
+  lastStates = states;
+  render();
   try {
     const s = await pulse.speaker();
     $('vol').value = s.volume; $('volVal').textContent = s.volume; $('mute').checked = s.mute;
   } catch (e) { log('speaker: ' + e.message); }
   $('speaker').classList.remove('hidden');
+}
+
+function render() {
+  const states = lastStates;
+  const s0 = states.get(0);
+  const auto = nodes.length > 1 && nodes.includes(0) && isLink(s0);
+  const hasLink = nodes.length > 1 && nodes.includes(0) && linkMode(auto);
+  log(`node 0 state ${s0 ? JSON.stringify(s0) : 'none'} -> Link ${hasLink ? 'yes' : 'no'} (auto ${auto ? 'yes' : 'no'})`);
+  $('linkRow').classList.toggle('hidden', nodes.length < 2);
+  $('linkToggle').checked = hasLink;
+  const links = hasLink ? [0] : [];
+  const bulbs = nodes.filter((n) => !links.includes(n));
+  $('hubSub').textContent = links.length ? `Pulse Link · ${bulbs.length} bulbs` : `${bulbs.length} bulb${bulbs.length === 1 ? '' : 's'}`;
+  buildLights(bulbs, links.length > 0);
+  for (const n of bulbs) { const s = states.get(n); if (s && pct(s) != null) cards.get(n)?.set({ on: s.on, b: pct(s) }); else if (s) cards.get(n)?.set({ on: s.on }); }
+  const first = bulbs.map((n) => states.get(n)).find((s) => s && pct(s) != null);
+  if (first) cards.get('all')?.set({ on: bulbs.some((n) => states.get(n)?.on), b: pct(first) });
 }
 
 function onDisconnected() {
@@ -221,6 +242,7 @@ $('connect').onclick = async () => {
   } catch (e) { log('picker: ' + e.name + ' ' + e.message); if (e.name !== 'NotFoundError') showError(e.message); }
 };
 $('refresh').onclick = () => refresh();
+$('linkToggle').onchange = () => { store.set('pulse.link', $('linkToggle').checked ? 'on' : 'off'); render(); };
 // Fallback picker: no service filter, in case the Link advertises SPP differently
 $('showAll').onclick = async (ev) => {
   ev.preventDefault();

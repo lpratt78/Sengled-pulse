@@ -21,7 +21,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
         if n == 0 and not has_link:
             ents.append(PulseLight(coord, n, "Light"))
         else:
-            ents.append(PulseLight(coord, n, None, f"Pulse Bulb {i}"))
+            ents.append(PulseLight(coord, n, None, f"Pulse {i}"))
     async_add_entities(ents)
 
 

@@ -32,7 +32,7 @@ bluetoothctl
 Then **Settings → Devices & services → Add integration → Sengled Pulse → Bluetooth**, enter the MAC.
 RFCOMM channel is usually 1 (`sdptool browse <MAC>` → "Serial Port").
 
-Entities: a light per bulb (`light.pulse_bulb_1`…), an *All lights* group, *Speaker volume* (number) and *Speaker mute* (switch).
+Entities: a light per bulb (`light.pulse_1`…`light.pulse_4`), an *All lights* group, *Speaker volume* (number) and *Speaker mute* (switch).
 
 ### TCP bridge (if HA can't open Bluetooth Classic sockets)
 On a Linux box / Raspberry Pi near the bulbs:
